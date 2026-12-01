@@ -44,7 +44,7 @@ To run the FLIK system at full capacity, the following hardware is required:
 1.  **Windows PC/Laptop** running the FLIK `.exe` application.
 2.  **DSLR Camera** connected via USB.
 3.  **Arduino Microcontroller** (e.g., Uno/Mega) connected via USB (defaulted to `COM9`).
-4.  **Coin Acceptor & Arcade Buttons** wired to the Arduino.
+4.  **TB74 bill acceptor, arcade start button, and three filter buttons** wired to the Arduino Mega 2560.
 5.  **Photo Printer** set as the default Windows printer.
 
 ---
@@ -91,6 +91,24 @@ The compiled installer will be located in the newly generated `dist` folder.
 
 ---
 
+## 🖥️ Second-Monitor Display & Arduino
+
+The Dashboard's **Display Preview** button opens a synchronized window on the secondary monitor when one is connected. Use the **Display** sidebar page to upload or replace the persistent idle event graphic. Paid sessions show the live camera after a bill pulse; Free Play sessions show it after a filter preview or start-button press. A preview-only filter press does not change the operator-selected capture filter.
+
+The maintained Mega 2560 sketch is `src/arduino/photobooth/photobooth.ino`. Its inputs use `INPUT_PULLUP` and connect as follows:
+
+| Input | Mega 2560 pin | Serial command |
+| --- | --- | --- |
+| TB74 bill pulse | D2 | `BILL_INSERTED` |
+| Interior red start button | D7 | `RED_BUTTON` |
+| Exterior filter button 1 | D12 | `FILTER_1` |
+| Exterior filter button 2 | D13 | `FILTER_2` |
+| Exterior filter button 3 | D22 | `FILTER_3` |
+
+Filter buttons map in order to the configured Normal, Noir, and Film II presets. The sketch debounces all buttons and the bill pulse input, and keeps the existing LED outputs on D8-D10.
+
+---
+
 ## 📂 Project Structure
 
 ```text
@@ -101,7 +119,7 @@ FLIK_SOFTWARE/
 │   ├── archive/            # Local storage for raw captures and final prints
 │   ├── arduino/            # .ino files for the master controller
 │   ├── css/                # style.css (Master stylesheet)
-│   ├── html/               # UI Views (login, dashboard, archive, revenue)
+│   ├── html/               # UI Views (login, dashboard, display, archive, revenue)
 │   └── js/
 │       ├── app.js          # Core frontend logic
 │       ├── server.js       # Background Node.js hardware/API server

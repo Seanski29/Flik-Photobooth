@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLIK | Display</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="http://localhost:3001/socket.io/socket.io.js"></script>
+</head>
+<body class="app-layout display-page">
+    <div id="sidebar-container"></div>
+    <main class="workspace display-workspace">
+        <header class="workspace-header">
+            <div>
+                <h2 class="page-title">SECOND MONITOR DISPLAY</h2>
+                <p class="page-subtitle">Live mirror and idle event graphic</p>
+            </div>
+        </header>
+        <section class="display-layout">
+            <div class="display-screen" id="displayScreen" aria-label="Second monitor preview">
+                <img id="displayEventImage" class="display-layer" alt="Idle event graphic" hidden>
+                <img id="displayLiveImage" class="display-layer" alt="Live camera preview" hidden>
+                <div id="displayPlaceholder" class="display-placeholder">
+                    <strong>FLIK</strong>
+                    <span>Upload an event graphic to set the idle display.</span>
+                </div>
+                <button id="fullscreenToggle" class="display-fullscreen-toggle" type="button" aria-label="Toggle fullscreen" title="Toggle fullscreen">□</button>
+            </div>
+            <aside class="display-operator-panel">
+                <h2>Idle Event Graphic</h2>
+                <p>Upload an image to replace the graphic shown between sessions. The saved image is displayed on the second monitor whenever it is idle.</p>
+                <label class="display-upload-label" for="displayImageUpload">Choose image</label>
+                <input id="displayImageUpload" type="file" accept="image/jpeg,image/png,image/webp">
+                <img id="pendingImagePreview" class="display-pending-preview" alt="Selected image preview" hidden>
+                <button id="saveDisplayImage" class="display-save-button" type="button" disabled>Save Event Graphic</button>
+                <p id="displayMessage" class="display-message" role="status" aria-live="polite">Loading display state…</p>
+            </aside>
+        </section>
+    </main>
+    <script src="../js/sidebar.js"></script>
+    <script src="../js/live-view.js"></script>
+    <script src="../js/display.js"></script>
+</body>
+</html>

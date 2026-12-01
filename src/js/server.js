@@ -38,18 +38,24 @@ const legacyArchiveFolders = [
 ];
 const dataFramesFolder = path.join(dataRoot, 'frames');
 const legacyFramesFolder = path.join(dataRoot, 'assets', 'frames');
+const persistentConfigFolder = configuredDataRoot ? dataRoot : __dirname;
+const displayImagePath = path.join(persistentConfigFolder, 'display-event.jpg');
 const framesFolder = configuredDataRoot && fs.existsSync(configuredFramesFolder)
     ? configuredFramesFolder
     : configuredDataRoot
         ? dataFramesFolder
         : bundledFramesFolder;
-const persistentConfigFolder = configuredDataRoot ? dataRoot : __dirname;
 app.use('/archive', express.static(masterFolder)); 
 legacyArchiveFolders.forEach(folder => app.use('/archive', express.static(folder)));
 app.use('/archive', express.static(bundledArchiveFolder));
 app.use('/frames', express.static(framesFolder));
 app.use('/frames', express.static(legacyFramesFolder));
 app.use('/frames', express.static(bundledFramesFolder));
+app.get('/display-event.jpg', (req, res) => {
+    if (!fs.existsSync(displayImagePath)) return res.sendStatus(404);
+    res.set('Cache-Control', 'no-store');
+    res.sendFile(displayImagePath);
+});
 
 if (!fs.existsSync(masterFolder)) fs.mkdirSync(masterFolder, { recursive: true });
 if (!fs.existsSync(framesFolder)) fs.mkdirSync(framesFolder, { recursive: true });
@@ -222,6 +228,7 @@ let countdownTimerStart = 10;
 let sequenceInterval;
 let sequenceTimeout;
 let normalDebounce; 
+let displayPreviewTimeout;
 let countdownLedInterval;
 let countdownLedTimeout;
 
@@ -232,6 +239,10 @@ let billSoundCooldownUntil = 0;
 let systemRedState = null;
 let arcadeRedState = null;
 let greenLedState = null;
+let displayMode = 'event';
+let displayFilterKey = 'NORMAL';
+let displayFilterIsPhysicalPreview = false;
+let displaySessionActive = false;
 
 function formatDate(date) {
     const day = String(date.getDate()).padStart(2, '0');
@@ -334,6 +345,65 @@ function evaluateLEDState() {
     }
 }
 
+function getDisplayState() {
+    const graphicUrl = fs.existsSync(displayImagePath)
+        ? `http://127.0.0.1:${PORT}/display-event.jpg?v=${fs.statSync(displayImagePath).mtimeMs}`
+        : '';
+    return { mode: displayMode, filterKey: displayFilterKey, graphicUrl };
+}
+
+function publishDisplayState() {
+    io.emit('display_state', getDisplayState());
+}
+
+function clearDisplayPreviewTimeout() {
+    clearTimeout(displayPreviewTimeout);
+    displayPreviewTimeout = undefined;
+}
+
+function showDisplayEventGraphic() {
+    clearDisplayPreviewTimeout();
+    displayMode = 'event';
+    displayFilterKey = activeFilter;
+    displayFilterIsPhysicalPreview = false;
+    publishDisplayState();
+}
+
+function showDisplayLivePreview(filterKey, physicalPreview = false) {
+    clearDisplayPreviewTimeout();
+    displayMode = 'live';
+    displayFilterKey = Object.prototype.hasOwnProperty.call(DEFAULT_FILTERS, filterKey) ? filterKey : activeFilter;
+    displayFilterIsPhysicalPreview = physicalPreview;
+    publishDisplayState();
+}
+
+function updateDisplaySystemFilter() {
+    if (displayMode === 'live' && !displayFilterIsPhysicalPreview) {
+        displayFilterKey = activeFilter;
+        publishDisplayState();
+    }
+}
+
+function finishDisplaySession() {
+    if (!displaySessionActive || printJobActive) return;
+    displaySessionActive = false;
+    showDisplayEventGraphic();
+}
+
+function handlePhysicalFilterButton(filterKey) {
+    if (isFreePlayMode || sessionInProgress || printJobActive || displayMode === 'live') {
+        showDisplayLivePreview(filterKey, true);
+    }
+
+    if (isFreePlayMode && !sessionInProgress && !printJobActive) {
+        displayPreviewTimeout = setTimeout(() => {
+            if (isFreePlayMode && !sessionInProgress && !printJobActive) {
+                showDisplayEventGraphic();
+            }
+        }, 15000);
+    }
+}
+
 function emitBackgroundMusicCommand(command) {
     io.emit('bg_music_command', command === 'PLAY' && appConfig.bgMusicEnabled ? 'PLAY' : 'STOP');
 }
@@ -429,7 +499,10 @@ function printCollage(imagePath) {
 
     printJobActive = true;
     sendHardwareCommand('PRINTING');
-    const finishPrintJob = () => { printJobActive = false; };
+    const finishPrintJob = () => {
+        printJobActive = false;
+        finishDisplaySession();
+    };
 
     const printCommand = `
 $ErrorActionPreference = 'Stop'
@@ -492,10 +565,22 @@ $document.Dispose()
 
 function checkCameraConnection() {
     return new Promise((resolve) => {
-        http.get('http://127.0.0.1:5513/liveview.jpg', (res) => {
-            if (res.statusCode === 200) resolve(true);
-            else resolve(false);
-        }).on('error', () => resolve(false));
+        let settled = false;
+        const finish = connected => {
+            if (settled) return;
+            settled = true;
+            resolve(connected);
+        };
+        const request = http.get('http://127.0.0.1:5513/liveview.jpg', (res) => {
+            const connected = res.statusCode === 200;
+            res.resume();
+            finish(connected);
+        });
+        request.setTimeout(3000, () => {
+            request.destroy();
+            finish(false);
+        });
+        request.on('error', () => finish(false));
     });
 }
 
@@ -513,6 +598,7 @@ function capturePhoto() {
             sessionInProgress = false;
             currentSessionPhotos = [];
             io.emit('hardware_update', { type: 'status', value: 'IDLE' });
+            finishDisplaySession();
             evaluateLEDState(); 
             return;
         }
@@ -547,6 +633,7 @@ function capturePhoto() {
                     currentSessionPhotos = []; 
                     currentSessionIsTestShoot = false;
                     sessionInProgress = false; 
+                    finishDisplaySession();
                     evaluateLEDState(); 
                 }
             }, 0);
@@ -562,12 +649,16 @@ async function startSessionLoop(isFreePlay = false, isTestShoot = false) {
     
     sessionInProgress = true; 
     currentSessionIsTestShoot = isTestShoot;
+    displaySessionActive = true;
+    clearDisplayPreviewTimeout();
+    if (displayMode !== 'live') showDisplayLivePreview(activeFilter);
     addLog(">  Running  Diagnostics...");
 
     if (!arduinoConnected) {
         addLog("ERROR: ❌ SYSTEM HALTED. Master Controller (Arduino) offline.");
         sessionInProgress = false; 
         currentSessionIsTestShoot = false;
+        finishDisplaySession();
         return; 
     }
 
@@ -576,6 +667,7 @@ async function startSessionLoop(isFreePlay = false, isTestShoot = false) {
         addLog("ERROR: ❌ SYSTEM HALTED. DSLR Camera offline.");
         sessionInProgress = false; 
         currentSessionIsTestShoot = false;
+        finishDisplaySession();
         return; 
     }
 
@@ -687,6 +779,20 @@ async function connectToHardware() {
         parser.on('data', (data) => {
             let cleanData = data.trim();
 
+            const physicalFilterButton = cleanData.match(/^FILTER_([123])$/);
+            if (physicalFilterButton) {
+                const filterKey = ['NORMAL', 'NOIR', 'FILM_II'][Number(physicalFilterButton[1]) - 1];
+                handlePhysicalFilterButton(filterKey);
+                return;
+            }
+
+            if (cleanData === 'BILL_INSERTED') {
+                if (!isFreePlayMode && !sessionInProgress && !printJobActive) {
+                    showDisplayLivePreview(activeFilter);
+                }
+                return;
+            }
+
             if (cleanData.includes('FILTER_1')) cleanData = 'FILTER: NOIR';
             else if (cleanData.includes('FILTER_2')) cleanData = 'FILTER: FILM_II';
 
@@ -704,6 +810,7 @@ async function connectToHardware() {
                         if (activeFilter !== incomingFilter) {
                             activeFilter = incomingFilter;
                             io.emit('hardware_update', { type: 'filter', value: cleanData });
+                            updateDisplaySystemFilter();
                             addLog(`>  Hardware Filter Set: ${activeFilter}`);
                         }
                     } else {
@@ -712,12 +819,14 @@ async function connectToHardware() {
                             if (activeFilter !== 'NORMAL') {
                                 activeFilter = 'NORMAL';
                                 io.emit('hardware_update', { type: 'filter', value: 'FILTER: NORMAL' });
+                                updateDisplaySystemFilter();
                                 addLog(`>  Hardware Filter Set: NORMAL`);
                             }
                         }, 250);
                     }
                 }
-            } else if (cleanData.includes('TRIGGER: START') || cleanData.includes('BUTTON_CLICKED')) {
+            } else if (cleanData === 'RED_BUTTON' || cleanData.includes('TRIGGER: START') || cleanData.includes('BUTTON_CLICKED')) {
+                clearDisplayPreviewTimeout();
                 addLog(`> DEBUG: Button Trigger Received.`);
                 if (sessionInProgress || printJobActive) {
                     addLog(`>  Session already processing or printing. Ignoring duplicate button press.`);
@@ -784,6 +893,7 @@ io.on('connection', (socket) => {
         socket.emit('filter_preset_list', Object.keys(appConfig.filterPresets));
         socket.emit('free_play_state', isFreePlayMode);
         socket.emit('test_shoot_state', isTestShootMode);
+        socket.emit('display_state', getDisplayState());
         socket.emit('bg_music_state', appConfig.bgMusicEnabled);
         socket.emit('bg_music_command', !isFreePlayMode && !isTestShootMode && availableBalance >= appConfig.sessionPrice && appConfig.bgMusicEnabled ? 'PLAY' : 'STOP');
         socket.emit('frame_list', listFrames());
@@ -797,6 +907,8 @@ io.on('connection', (socket) => {
         }
 
         isFreePlayMode = enabled;
+        clearDisplayPreviewTimeout();
+        if (!sessionInProgress && !printJobActive) showDisplayEventGraphic();
         if (isFreePlayMode) {
             sendHardwareCommand('READY_TO_START');
             io.emit('bg_music_command', 'STOP');
@@ -884,6 +996,7 @@ io.on('connection', (socket) => {
         appConfig.filters = normalizeFilters(filters);
         saveConfig();
         io.emit('filter_config', appConfig.filters);
+        publishDisplayState();
         addLog('> Filter presets saved. Hardware toggle remains the session priority.');
     });
 
@@ -940,6 +1053,19 @@ io.on('connection', (socket) => {
             io.emit('frame_list', listFrames());
         } catch (error) {
             socket.emit('frame_error', error.message);
+        }
+    });
+
+    socket.on('upload_display_image', async (payload) => {
+        try {
+            const buffer = await decodeImagePayload(payload, 50 * 1024 * 1024);
+            await sharp(buffer).rotate().jpeg({ quality: 90 }).toFile(displayImagePath);
+            const url = getDisplayState().graphicUrl;
+            io.emit('display_state', getDisplayState());
+            io.emit('display_image_saved', { url });
+            addLog('> Second-monitor idle event graphic updated.');
+        } catch (error) {
+            socket.emit('display_image_error', error.message);
         }
     });
 
@@ -1031,6 +1157,7 @@ io.on('connection', (socket) => {
     socket.on('set_filter', (filterName) => {
         if (!sessionInProgress && Object.prototype.hasOwnProperty.call(DEFAULT_FILTERS, filterName)) {
             activeFilter = filterName;
+            updateDisplaySystemFilter();
             io.emit('hardware_update', { type: 'filter', value: `FILTER: ${filterName}` });
             addLog(`>  OVERRIDE: Filter set to ${filterName}`);
         }
@@ -1074,6 +1201,7 @@ io.on('connection', (socket) => {
         sessionInProgress = false;
         currentSessionIsTestShoot = false;
         currentSessionPhotos = [];
+        if (!printJobActive) finishDisplaySession();
         evaluateLEDState(); 
         io.emit('hardware_update', { type: 'status', value: 'IDLE' });
     });
@@ -1128,11 +1256,10 @@ io.on('connection', (socket) => {
     });
 });
 
-app.get('/api/gallery', (req, res) => {
+app.get('/api/gallery', async (req, res) => {
     try {
-        const files = listArchiveFiles()
+        const files = (await listArchiveFiles())
             .map(file => {
-                const filePath = file.path;
                 return { name: file.name, url: `http://127.0.0.1:${PORT}/archive/${encodeURIComponent(file.name)}`, timestamp: file.mtime };
             })
             .sort((a, b) => b.timestamp - a.timestamp); 
@@ -1224,6 +1351,7 @@ async function createFrameOverlay(framePath) {
         .raw()
         .toBuffer({ resolveWithObject: true });
 
+    let rowsProcessed = 0;
     for (const [left, top] of COLLAGE_SLOT_POSITIONS) {
         for (let y = top; y < top + COLLAGE_SLOT_HEIGHT; y++) {
             for (let x = left; x < left + COLLAGE_SLOT_WIDTH; x++) {
@@ -1238,6 +1366,10 @@ async function createFrameOverlay(framePath) {
                     Math.max(red, green, blue) - Math.min(red, green, blue) <= 18;
 
                 if (isWhiteSlotPixel) data[offset + 3] = 0;
+            }
+            rowsProcessed++;
+            if (rowsProcessed % 64 === 0) {
+                await new Promise(resolve => setImmediate(resolve));
             }
         }
     }
@@ -1353,18 +1485,32 @@ function resolveFramePath(filename) {
     return '';
 }
 
-function listArchiveFiles() {
+async function listArchiveFiles() {
     const files = new Map();
-    [masterFolder, ...legacyArchiveFolders, bundledArchiveFolder].forEach(folder => {
-        if (!fs.existsSync(folder)) return;
-        fs.readdirSync(folder)
-            .filter(name => /^collage_.*\.jpg$/i.test(name))
-            .forEach(name => {
-                const filePath = path.join(folder, name);
-                const stats = fs.statSync(filePath);
-                files.set(name, { name, path: filePath, mtime: stats.mtime.getTime() });
-            });
-    });
+    for (const folder of [masterFolder, ...legacyArchiveFolders, bundledArchiveFolder]) {
+        let names;
+        try {
+            names = await fs.promises.readdir(folder);
+        } catch (error) {
+            if (error.code === 'ENOENT') continue;
+            throw error;
+        }
+
+        const matchingNames = names.filter(name => /^collage_.*\.jpg$/i.test(name));
+        const folderFiles = await Promise.all(matchingNames.map(async name => {
+            const filePath = path.join(folder, name);
+            try {
+                const stats = await fs.promises.stat(filePath);
+                return { name, path: filePath, mtime: stats.mtime.getTime() };
+            } catch (error) {
+                if (error.code === 'ENOENT') return null;
+                throw error;
+            }
+        }));
+        folderFiles.forEach(file => {
+            if (file) files.set(file.name, file);
+        });
+    }
     return [...files.values()];
 }
 

@@ -1,9 +1,10 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen } = require('electron');
 const { fork } = require('child_process');
 const http = require('http');
 const path = require('path');
 
 let mainWindow;
+let displayWindow;
 let serverProcess;
 let isQuitting = false;
 const hasAppLock = app.requestSingleInstanceLock();
@@ -27,6 +28,38 @@ ipcMain.handle('toggle-fullscreen', (event) => {
     if (!window) return false;
     window.setFullScreen(!window.isFullScreen());
     return window.isFullScreen();
+});
+
+ipcMain.handle('open-display-preview', () => {
+    if (displayWindow && !displayWindow.isDestroyed()) {
+        if (displayWindow.isMinimized()) displayWindow.restore();
+        displayWindow.focus();
+        return true;
+    }
+
+    const displays = screen.getAllDisplays();
+    const targetDisplay = displays.length > 1 ? displays[1] : screen.getPrimaryDisplay();
+    const { x, y, width, height } = targetDisplay.workArea;
+    displayWindow = new BrowserWindow({
+        x,
+        y,
+        width,
+        height,
+        title: 'FLIK Display Preview',
+        autoHideMenuBar: true,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            preload: path.join(__dirname, 'preload.js')
+        }
+    });
+    displayWindow.on('closed', () => {
+        displayWindow = null;
+    });
+    displayWindow.loadFile(path.join(__dirname, 'src', 'html', 'display.html'), {
+        query: { popout: '1' }
+    });
+    return true;
 });
 
 async function createWindow() {
@@ -111,6 +144,7 @@ async function createWindow() {
         }).then(({ response }) => {
             if (response === 0) {
                 isQuitting = true;
+                if (displayWindow && !displayWindow.isDestroyed()) displayWindow.close();
                 mainWindow.close();
             }
         });

@@ -13,26 +13,52 @@
         <header class="workspace-header">
             <div>
                 <h2 class="page-title">SECOND MONITOR DISPLAY</h2>
-                <p class="page-subtitle">Live mirror and idle event graphic</p>
+                <p class="page-subtitle">Live mirror and idle event media</p>
             </div>
         </header>
         <section class="display-layout">
             <div class="display-screen" id="displayScreen" aria-label="Second monitor preview">
                 <img id="displayEventImage" class="display-layer" alt="Idle event graphic" hidden>
+                <video id="displayEventVideo" class="display-layer" autoplay muted loop playsinline hidden></video>
                 <img id="displayLiveImage" class="display-layer" alt="Live camera preview" hidden>
+                <div id="displayPrintOverlay" class="display-print-overlay" aria-label="Photo strip being printed" hidden>
+                    <img id="displayPrintImage" alt="Photo strip being printed">
+                    <span id="displayPrintCountdown" class="display-print-countdown" aria-live="polite"></span>
+                </div>
+                <div id="capturedPreviewColumn" class="captured-preview-column" aria-label="Captured shot previews" hidden></div>
+                <div id="countdownPositionGuide" class="display-timer-position-guide" aria-hidden="true" hidden>
+                    <span>Drag timer</span>
+                </div>
+                <div id="countdownOverlay" class="display-countdown-overlay" aria-live="polite" hidden>
+                    <img id="countdownImage" alt="" hidden>
+                    <span id="countdownText"></span>
+                </div>
                 <div id="displayPlaceholder" class="display-placeholder">
                     <strong>FLIK</strong>
-                    <span>Upload an event graphic to set the idle display.</span>
+                    <span>Upload event media to set the idle display.</span>
                 </div>
                 <button id="fullscreenToggle" class="display-fullscreen-toggle" type="button" aria-label="Toggle fullscreen" title="Toggle fullscreen">□</button>
             </div>
             <aside class="display-operator-panel">
-                <h2>Idle Event Graphic</h2>
-                <p>Upload an image to replace the graphic shown between sessions. The saved image is displayed on the second monitor whenever it is idle.</p>
-                <label class="display-upload-label" for="displayImageUpload">Choose image</label>
-                <input id="displayImageUpload" type="file" accept="image/jpeg,image/png,image/webp">
+                <h2>Idle Event Media</h2>
+                <p>Upload an image or video to replace the media shown between sessions. Supported formats include JPG, PNG, GIF, WebP, MP4, and MOV; playback depends on browser codec support.</p>
+                <label class="display-upload-label" for="displayImageUpload">Choose media</label>
+                <input id="displayImageUpload" type="file" accept="image/*,video/*">
                 <img id="pendingImagePreview" class="display-pending-preview" alt="Selected image preview" hidden>
-                <button id="saveDisplayImage" class="display-save-button" type="button" disabled>Save Event Graphic</button>
+                <video id="pendingVideoPreview" class="display-pending-preview" controls autoplay muted loop playsinline hidden></video>
+                <button id="saveDisplayImage" class="display-save-button" type="button" disabled>Save Event Media</button>
+                <section class="display-countdown-settings" aria-labelledby="countdown-settings-heading">
+                    <h2 id="countdown-settings-heading">Countdown Overlay</h2>
+                    <p>Upload optional PNG, JPG, or SVG artwork for 10–1. Empty slots use numeric text. Drag the timer marker to position it; the pop-out mirrors its size and location.</p>
+                    <label class="display-range-label" for="countdownWidth">
+                        Timer width <output id="countdownWidthValue">20%</output>
+                    </label>
+                    <input id="countdownWidth" class="display-range-input" type="range" min="5" max="60" value="20">
+                    <p id="countdownPositionLabel" class="display-position-label">Position: 50%, 50%</p>
+                    <button id="editCountdownPosition" class="display-save-button" type="button" aria-pressed="false">Edit Timer Position</button>
+                    <button id="resetCountdownPosition" class="display-save-button" type="button">Reset Timer Position</button>
+                    <div id="countdownSlots" class="display-countdown-slots" aria-label="Custom countdown images"></div>
+                </section>
                 <p id="displayMessage" class="display-message" role="status" aria-live="polite">Loading display state…</p>
             </aside>
         </section>

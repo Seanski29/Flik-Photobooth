@@ -42,5 +42,10 @@
   },
   "filterPresets": {},
   "sessionPrice": 200,
-  "bgMusicEnabled": false
+  "bgMusicEnabled": false,
+  "displayTimerPosition": {
+    "x": 51.8,
+    "y": 49.8,
+    "width": 30
+  }
 }

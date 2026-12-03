@@ -396,7 +396,7 @@
             <!-- TERMINAL SECTION -->
             <div class="terminal-container">
                 <div class="terminal" id="terminalBox">
-                    <div class="log-entry">> Initializing System UI...</div>
+                    <div class="log-entry">> System starting.</div>
                 </div>
             </div>
 
@@ -532,6 +532,7 @@
             NOIR: { intensity: 100, grayscale: 100, sepia: 0, contrast: 140, brightness: 95, saturation: 100, hue: 0, invert: 0, blur: 0 },
             FILM_II: { intensity: 100, grayscale: 0, sepia: 20, contrast: 110, brightness: 100, saturation: 180, hue: -5, invert: 0, blur: 0 }
         };
+        let sessionPreviewFilter = null;
         
         // AUDIO SETUP
         const countdownAudio = new Audio('../../assets/10_sc.mp3');
@@ -598,8 +599,8 @@
                 countdownAudio.currentTime = 0;
                 countdownAudio.play().then(() => {
                     btn.innerHTML = "Stop Count";
-                    appendLog("> Audio test playing.");
-                }).catch(err => appendLog("ERROR: Audio blocked."));
+                    appendLog("> Audio test started.");
+                }).catch(err => appendLog("ERROR: Audio playback unavailable."));
             } else {
                 countdownAudio.pause(); countdownAudio.currentTime = 0;
                 btn.innerHTML = "Test Count Audio";
@@ -640,7 +641,7 @@
             socket.emit('toggle_bg_music', enabling, response => {
                 if (!response || !response.ok) {
                     updateBackgroundMusicButton(!enabling);
-                    appendLog(`ERROR: ${response && response.error ? response.error : 'Background music setting could not be changed.'}`);
+                    appendLog(`ERROR: ${response && response.error ? response.error : 'Could not change background music.'}`);
                 }
             });
         }
@@ -650,12 +651,12 @@
             if (!isBackgroundMusicEnabled) {
                 bgAudio.pause();
                 bgAudio.currentTime = 0;
-                appendLog('> Background music is disabled in Settings & Filters.');
+                appendLog('> Enable background music in Settings.');
                 return;
             }
             if (bgAudio.paused) {
                 bgAudio.play().then(() => { btn.innerHTML = "Stop BG Music"; })
-                       .catch(err => appendLog("ERROR: BG Audio blocked."));
+                       .catch(err => appendLog("ERROR: Background audio unavailable."));
             } else {
                 bgAudio.pause(); bgAudio.currentTime = 0;
                 btn.innerHTML = "Test BG Music";
@@ -743,7 +744,7 @@
                 socket.emit('toggle_test_shoot', enabling, response => {
                     if (!response || !response.ok) {
                         updateTestShootButton(!enabling);
-                        appendLog(`ERROR: ${response && response.error ? response.error : 'Test Shoot mode could not be changed.'}`);
+                        appendLog(`ERROR: Could not change Test Shoot mode.`);
                     }
                 });
             }
@@ -794,7 +795,7 @@
 
         async function toggleFullscreen() {
             if (!window.flikDesktop) {
-                appendLog('ERROR: Full screen control is only available in the Electron application.');
+                appendLog('ERROR: Open the desktop app to use full screen.');
                 return;
             }
             await window.flikDesktop.toggleFullscreen();
@@ -802,13 +803,13 @@
 
         document.getElementById('displayPreviewButton').addEventListener('click', async () => {
             if (!window.flikDesktop) {
-                appendLog('ERROR: Display Preview is only available in the Electron application.');
+                appendLog('ERROR: Open the desktop app to use Display Preview.');
                 return;
             }
             try {
                 await window.flikDesktop.openDisplayPreview();
             } catch (error) {
-                appendLog(`ERROR: Unable to open Display Preview. ${error.message}`);
+                appendLog(`ERROR: Could not open Display Preview. ${error.message}`);
             }
         });
 
@@ -869,16 +870,10 @@
             }
         });
 
-        function applyFilterToPreview(filterName) {
-            let cleanName = filterName.replace('FILTER:', '').trim();
-            if (cleanName === 'FILTER_1' || cleanName === 'B&W') cleanName = 'NOIR';
-            if (cleanName === 'FILTER_2' || cleanName === 'VINTAGE') cleanName = 'FILM_II';
-
-            document.getElementById('filterDisplay').innerText = cleanName;
-            const filter = filterPresets[cleanName] || filterPresets.NORMAL;
+        function renderLivePreviewFilter(filterName) {
+            const filter = filterPresets[filterName] || filterPresets.NORMAL;
             const amount = Number(filter.intensity) / 100;
             const scale = (value, neutral) => neutral + (Number(value) - neutral) * amount;
-            liveView.className = '';
             liveView.style.filter = [
                 `grayscale(${scale(filter.grayscale, 0)}%)`,
                 `sepia(${scale(filter.sepia, 0)}%)`,
@@ -889,6 +884,22 @@
                 `invert(${scale(filter.invert || 0, 0)}%)`,
                 `blur(${Number(filter.blur || 0) * amount}px)`
             ].join(' ');
+        }
+
+        function applyFilterToPreview(filterName) {
+            let cleanName = filterName.replace('FILTER:', '').trim();
+            if (cleanName === 'FILTER_1') cleanName = 'FILM_II';
+            if (cleanName === 'FILTER_2') cleanName = 'NOIR';
+            if (cleanName === 'B&W') cleanName = 'NOIR';
+            if (cleanName === 'VINTAGE') cleanName = 'FILM_II';
+
+            document.getElementById('filterDisplay').innerText = cleanName;
+            renderLivePreviewFilter(sessionPreviewFilter || cleanName);
+        }
+
+        function applySessionPreviewFilter(filterName) {
+            sessionPreviewFilter = Object.prototype.hasOwnProperty.call(filterPresets, filterName) ? filterName : null;
+            renderLivePreviewFilter(sessionPreviewFilter || document.getElementById('filterDisplay').innerText);
         }
 
         socket.on('filter_config', (filters) => {
@@ -902,6 +913,8 @@
                 updateBalanceDisplay(data.value);
             } else if (data.type === 'filter') {
                 applyFilterToPreview(data.value); 
+            } else if (data.type === 'preview_filter') {
+                applySessionPreviewFilter(data.value);
             } else if (data.type === 'trigger' || data.type === 'status') {
                 const statusEl = document.getElementById('sessionDisplay');
                 if (data.value === 'START' || data.value === 'PROCESSING') {

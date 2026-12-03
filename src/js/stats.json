@@ -4,6 +4,16 @@
       "date": "28/11/2026",
       "revenue": 39600,
       "sessions": 198
+    },
+    {
+      "date": "02/12/2026",
+      "revenue": 200,
+      "sessions": 1
+    },
+    {
+      "date": "03/12/2026",
+      "revenue": 400,
+      "sessions": 2
     }
   ]
 }

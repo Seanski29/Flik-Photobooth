@@ -23,7 +23,7 @@ FLIK is a Windows desktop application for operating a live-event photobooth. The
 - For paid hardware sessions: an Arduino Mega 2560 running the maintained sketch at `src/arduino/photobooth/photobooth.ino`, a bill acceptor, start button, and three filter buttons.
 - A Windows printer configured in FLIK Settings for automatic printing.
 
-The Arduino connection is detected automatically and uses serial at 115200 baud; the port is not fixed to `COM9`. Each bill pulse adds PHP 10 to the balance. Connect the inputs using `INPUT_PULLUP`:
+The Arduino connection is detected automatically and uses serial at 115200 baud; the port is not fixed to `COM9`. Each bill pulse adds PHP 10 to the balance, so configure the bill acceptor to emit one pulse per PHP 10 (for example, a PHP 50 bill emits 5 pulses, PHP 100 emits 10, and PHP 200 emits 20). Connect the inputs using `INPUT_PULLUP`:
 
 | Input | Mega 2560 pin | Serial event |
 | --- | --- | --- |

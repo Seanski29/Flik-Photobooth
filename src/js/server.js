@@ -1063,8 +1063,7 @@ async function connectToHardware() {
 
                 let balanceIncreased = false;
                 if (currentArduinoVal > arduinoTotal) {
-                    const newlyInsertedPulses = currentArduinoVal - arduinoTotal;
-                    const newlyInserted = newlyInsertedPulses * 10;
+                    const newlyInserted = currentArduinoVal - arduinoTotal;
                     availableBalance += newlyInserted;
                     arduinoTotal = currentArduinoVal;
                     balanceIncreased = true;

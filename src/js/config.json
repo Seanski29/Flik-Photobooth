@@ -1,16 +1,16 @@
 {
   "targetPrinter": "DS-RX1",
   "printerName": "DS-RX1",
-  "activeFrame": "DBTK14_FRAME__1_.png",
+  "activeFrame": "Flik___Frames__6_.png",
   "filters": {
     "NORMAL": {
       "name": "Normal",
       "intensity": 100,
-      "grayscale": 9,
+      "grayscale": 0,
       "sepia": 0,
-      "contrast": 97,
-      "brightness": 136,
-      "saturation": 90,
+      "contrast": 115,
+      "brightness": 90,
+      "saturation": 87,
       "hue": 0,
       "invert": 0,
       "blur": 0
@@ -20,8 +20,8 @@
       "intensity": 100,
       "grayscale": 100,
       "sepia": 0,
-      "contrast": 121,
-      "brightness": 139,
+      "contrast": 110,
+      "brightness": 107,
       "saturation": 95,
       "hue": 0,
       "invert": 0,
@@ -29,13 +29,13 @@
     },
     "FILM_II": {
       "name": "Film II",
-      "intensity": 97,
-      "grayscale": 40,
-      "sepia": 97,
-      "contrast": 129,
-      "brightness": 113,
-      "saturation": 118,
-      "hue": 26,
+      "intensity": 100,
+      "grayscale": 0,
+      "sepia": 100,
+      "contrast": 109,
+      "brightness": 105,
+      "saturation": 124,
+      "hue": 11,
       "invert": 0,
       "blur": 0
     }

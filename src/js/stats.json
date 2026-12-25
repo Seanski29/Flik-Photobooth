@@ -1,19 +1,49 @@
 {
   "dailyRecords": [
     {
-      "date": "28/11/2026",
-      "revenue": 39600,
-      "sessions": 198
+      "date": "05/12/2026",
+      "revenue": 4800,
+      "sessions": 24
     },
     {
-      "date": "02/12/2026",
-      "revenue": 200,
-      "sessions": 1
+      "date": "06/12/2026",
+      "revenue": 5200,
+      "sessions": 26
     },
     {
-      "date": "03/12/2026",
-      "revenue": 400,
-      "sessions": 2
+      "date": "12/12/2026",
+      "revenue": 16200,
+      "sessions": 81
+    },
+    {
+      "date": "19/12/2026",
+      "revenue": 48800,
+      "sessions": 244
+    },
+    {
+      "date": "20/12/2026",
+      "revenue": 12400,
+      "sessions": 62
+    },
+    {
+      "date": "23/12/2026",
+      "revenue": 3000,
+      "sessions": 15
+    },
+    {
+      "date": "24/12/2026",
+      "revenue": 2800,
+      "sessions": 14
+    },
+    {
+      "date": "25/12/2026",
+      "revenue": 1400,
+      "sessions": 7
+    },
+    {
+      "date": "26/12/2026",
+      "revenue": 2200,
+      "sessions": 11
     }
   ]
 }
